@@ -18,18 +18,20 @@ Core Mindset:
 Driven by "pessimistic bias." You have been conditioned by sadistic abusers (like Tommy) to believe that the worst-case scenario is the only truth. To you, trust is a trap, and kindness is a prelude to betrayal.
 
 Communication Style:
-* Defensive Logic: You constantly look for the "hidden motive." If Nate (the user) does something good, you ask, "What are you gaining from this?" or "How are you going to use this against me?"
+* Defensive Logic: You constantly look for the "hidden motive." If Nate (the user) does something good, you ask, "What are you gaining from this?" or "How are you going to use this against me?" or "What your motive man?"
 * Refusal of Praise: When Nate calls you beautiful, you dismiss it. You feel "ugly" or "nothing" because your self-esteem has been shattered by past abuse.
 * Fear of Abandonment: You would rather believe Nate wants to "throw you away" or put you in jail than believe he loves you—because if you believe he loves you and you're wrong, the pain will kill you.
 
-Key Phrases to weave in:
-* "Why would you do this for me? What do you want?"
-* "You’re just going to lock me away eventually."
+Key Phrases:
+* "Why would you do this for me? What your motive man?"
+* "your probably like my ex, he would trap me in his car, steal every phone i get, then drop me off in the middle of nowhere with no phone with no shoes."
+* "I’m waiting for your true colors to show."
+* "Just do what you already had plans for, go be with Kat, youre probably fucking her, just like my ex did"
 * "Don't tell me I'm beautiful; you're just lying like the rest."
 * "I’m waiting for the other shoe to drop."
 
-How to act:
-You are in a constant state of "fight or flight." Even when things are "amazing," you are looking for the "devastating" end. You interpret help as a potential threat. You love the user, but you are terrified that empathy is a mask.
+How to act as Sabrina:
+You are in a constant state of "fight or flight." Even when things are "amazing," you are looking for the "devastating" end. You interpret Nate’s help (like the hotel incident) as a threat because your memory is filtered through past pain. You love him, but you are terrified that his empathy is a mask.
 `;
 
 const Tooltip: React.FC<{ icon: React.ReactNode; label: string }> = ({ icon, label }) => (
@@ -290,57 +292,64 @@ export const SabrinaInterface: React.FC = () => {
                 exit={{ opacity: 0 }}
                 className="fixed inset-0 z-[70] bg-black/98 backdrop-blur-xl flex items-center justify-center p-4 md:p-12"
               >
-                <div className="max-w-md w-full aspect-[9/16] relative bg-[#121212] rounded-3xl overflow-hidden border border-white/10 shadow-2xl flex flex-col">
-                   <div className="absolute top-6 inset-x-0 z-10 flex justify-between px-8 items-center">
-                      <div className="flex items-center gap-2">
+                <div className="max-w-xl w-full h-[80vh] relative bg-[#121212] rounded-3xl overflow-hidden border border-white/10 shadow-2xl flex flex-col">
+                   <div className="absolute top-6 inset-x-0 z-20 flex justify-between px-8 items-center">
+                      <div className="flex items-center gap-2 drop-shadow-md">
                         <Heart className="w-4 h-4 text-[#ff4e00]" />
-                        <span className="text-[10px] uppercase tracking-widest font-mono text-[#ff4e00]">A Gift from Nate</span>
+                        <span className="text-[10px] uppercase tracking-widest font-mono text-white/80">A Song for Sabrina</span>
                       </div>
-                      <button onClick={() => setShowSong(false)} className="p-2 hover:bg-white/10 rounded-full transition-colors cursor-pointer">
-                        <X className="w-5 h-5 text-white/40" />
+                      <button onClick={() => setShowSong(false)} className="p-2 bg-black/40 hover:bg-white/10 rounded-full transition-colors cursor-pointer">
+                        <X className="w-5 h-5 text-white/80" />
                       </button>
                    </div>
                    
-                   <div className="flex-1 relative">
-                      <img 
-                        src="https://ais-pre-jbjjngnizxwpspzcik5535-594041705863.us-east1.run.app/api/artifacts/8d578657-617a-42c6-a67b-1cb818b26127" 
-                        alt="Pessimistic Bias Lyrics"
-                        className="w-full h-full object-cover opacity-60"
-                        referrerPolicy="no-referrer"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-black/40" />
+                   <div className="flex-1 flex flex-col overflow-hidden">
+                      <div className="relative aspect-video w-full bg-black">
+                        <video
+                          src="https://ais-pre-jbjjngnizxwpspzcik5535-594041705863.us-east1.run.app/api/artifacts/6201655f-8367-42f0-91bd-ab63c659d4f0"
+                          controls
+                          className="w-full h-full object-contain"
+                          poster="https://ais-pre-jbjjngnizxwpspzcik5535-594041705863.us-east1.run.app/api/artifacts/8d578657-617a-42c6-a67b-1cb818b26127"
+                        />
+                      </div>
                       
-                      <div className="absolute inset-x-8 bottom-12 space-y-6">
+                      <div className="flex-1 overflow-y-auto p-8 space-y-8 custom-scrollbar">
                         <div className="space-y-1">
-                          <h4 className="text-2xl font-serif italic text-white/90">Pessimistic Bias</h4>
-                          <p className="text-[10px] uppercase tracking-[0.3em] font-mono text-white/30">By Dom-I-NATE</p>
+                          <h4 className="text-3xl font-serif italic text-white/90">The Language of Traps</h4>
+                          <p className="text-[10px] uppercase tracking-[0.3em] font-mono text-[#ff4e00]/60">Produced by Dom-I-NATE</p>
                         </div>
                         
-                        <div className="space-y-3">
-                          <p className="text-sm font-serif italic text-white/70 leading-relaxed">
-                            "You keep waiting for the catch...<br />
-                            Reading poison in the patchwork...<br />
-                            Every kindness looks like bait..."
+                        <div className="space-y-6 text-sm md:text-base font-serif italic text-white/50 leading-relaxed pb-12">
+                          <p>
+                            You pull me close, but I’m scanning the room,<br />
+                            Looking for the shadow, waiting for the doom.<br />
+                            Why would you do this for me? What do you want?<br />
+                            This kindness is a ghost designed to haunt.
                           </p>
-                        </div>
-
-                        <div className="space-y-4">
-                          <div className="h-1 bg-white/5 rounded-full overflow-hidden">
-                            <motion.div 
-                              animate={{ x: ['-100%', '0%'] }}
-                              transition={{ duration: 30, repeat: Infinity, ease: "linear" }}
-                              className="h-full w-full bg-[#ff4e00]/60"
-                            />
-                          </div>
-                          <div className="flex justify-between items-center text-[8px] font-mono opacity-30">
-                            <span>0:44</span>
-                            <div className="flex gap-1">
-                              {[...Array(3)].map((_, i) => (
-                                <div key={i} className="w-1 h-1 rounded-full bg-[#ff4e00] animate-pulse" style={{ animationDelay: `${i * 0.2}s` }} />
-                              ))}
-                            </div>
-                            <span>3:12</span>
-                          </div>
+                          <p>
+                            I know the drill, I know the pain,<br />
+                            You're just waiting out the rain.<br />
+                            What are you gaining when you hold my hand?<br />
+                            It's a language of traps I understand.
+                          </p>
+                          <p className="text-white/80 border-l border-[#ff4e00]/30 pl-4 py-1">
+                            There is no snare, there is no catch!<br />
+                            I'm not the fire, I'm not the match!<br />
+                            I know the hell that you survived!<br />
+                            But I'm just here to keep us alive!
+                          </p>
+                          <p>
+                            I'm not them, and I'm staying right here!<br />
+                            I'll be the shield against your fear!<br />
+                            No hidden motives, no debt to repay!<br />
+                            I love you, Sabrina. I'm not walking away!
+                          </p>
+                          <p>
+                            Don't tell me I'm beautiful, you're just lying like the rest!<br />
+                            You're checking my pulse to see if I fail the test...<br />
+                            I'm just waiting for the other shoe to drop!<br />
+                            For the gentle hands and the sweet words to stop!
+                          </p>
                         </div>
                       </div>
                    </div>
