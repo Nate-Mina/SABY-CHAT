@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Mic, MicOff, Shield, Heart, AlertTriangle, MessageSquare, History, X, Trash2, Clock, LogIn, LogOut, User as UserIcon } from 'lucide-react';
+import { Mic, MicOff, Shield, Heart, AlertTriangle, MessageSquare, History, X, Trash2, Clock, LogIn, LogOut, User as UserIcon, Send, Paperclip } from 'lucide-react';
 import { useLiveAPI } from '../hooks/useLiveAPI';
 import { auth, db, signInWithGoogle, signOut } from '../lib/firebase';
 import { onAuthStateChanged, User } from 'firebase/auth';
@@ -56,6 +56,8 @@ export const SabrinaInterface: React.FC = () => {
   const [saveSuccess, setSaveSuccess] = React.useState(false);
   const [user, setUser] = React.useState<User | null>(null);
   const [authLoading, setAuthLoading] = React.useState(true);
+  const [intensity, setIntensity] = React.useState(0); // 0 to 1
+  const [mood, setMood] = React.useState<'Wary' | 'Guarded' | 'Hyper-vigilant'>('Wary');
   const scrollRef = React.useRef<HTMLDivElement>(null);
 
   const steeringProbes = [
@@ -64,6 +66,36 @@ export const SabrinaInterface: React.FC = () => {
     { id: 'soft', label: 'Offer Peace', text: "You don't have to be on guard right now. Just breathe." },
     { id: 'direct', label: 'Ask motive', text: "What would it take for you to believe me just for one minute?" }
   ];
+
+  // Calculate conversation intensity based on keywords and sentiment
+  React.useEffect(() => {
+    if (transcript.length === 0) {
+      setIntensity(0);
+      setMood('Wary');
+      return;
+    }
+
+    const recentExchanges = transcript.slice(-4);
+    let score = 0;
+    const guardedKeywords = ['motive', 'trap', 'liar', 'fake', 'hurt', 'abandon', 'leave', 'throw', 'jail', 'ex', 'threat', 'shoe', 'colors'];
+    
+    recentExchanges.forEach(msg => {
+      const text = msg.text.toLowerCase();
+      guardedKeywords.forEach(word => {
+        if (text.includes(word)) score += 0.25;
+      });
+      if (text.includes('!')) score += 0.1;
+      if (text.length > 120) score += 0.1;
+      if (msg.role === 'model' && text.includes('?')) score += 0.15;
+    });
+
+    const finalIntensity = Math.min(Math.max(score, 0), 1);
+    setIntensity(finalIntensity);
+
+    if (finalIntensity > 0.7) setMood('Hyper-vigilant');
+    else if (finalIntensity > 0.3) setMood('Guarded');
+    else setMood('Wary');
+  }, [transcript]);
 
   const handleProbeClick = (text: string) => {
     sendText(text);
@@ -199,20 +231,49 @@ export const SabrinaInterface: React.FC = () => {
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <motion.div 
           animate={{
-            scale: [1, 1.2, 1],
-            opacity: [0.3, 0.5, 0.3],
+            scale: [1, 1.2 + (intensity * 0.3), 1],
+            opacity: [0.3 + (intensity * 0.2), 0.5 + (intensity * 0.4), 0.3 + (intensity * 0.2)],
+            filter: [
+              `blur(80px) saturate(${1 + intensity})`,
+              `blur(60px) saturate(${1.5 + (intensity * 2)})`,
+              `blur(80px) saturate(${1 + intensity})`
+            ]
           }}
-          transition={{ duration: 10, repeat: Infinity, ease: "linear" }}
-          className="absolute -top-1/4 -left-1/4 w-full h-full rounded-full bg-[radial-gradient(circle,var(--tw-gradient-from),transparent_60%)] from-[#3a1510] to-transparent blur-[80px]"
+          transition={{ 
+            duration: Math.max(2, 10 - (intensity * 8)), 
+            repeat: Infinity, 
+            ease: "easeInOut" 
+          }}
+          style={{
+            background: `radial-gradient(circle, ${intensity > 0.6 ? '#6a1510' : '#3a1510'}, transparent 60%)`
+          }}
+          className="absolute -top-1/4 -left-1/4 w-full h-full rounded-full blur-[80px]"
         />
         <motion.div 
           animate={{
-            scale: [1, 1.1, 1],
-            opacity: [0.1, 0.3, 0.1],
+            scale: [1, 1.1 + (intensity * 0.2), 1],
+            opacity: [0.1, 0.3 + (intensity * 0.3), 0.1],
           }}
-          transition={{ duration: 15, repeat: Infinity, ease: "linear", delay: 2 }}
-          className="absolute -bottom-1/4 -right-1/4 w-full h-full rounded-full bg-[radial-gradient(circle,var(--tw-gradient-from),transparent_60%)] from-[#1a103a] to-transparent blur-[100px]"
+          transition={{ 
+            duration: Math.max(3, 15 - (intensity * 10)), 
+            repeat: Infinity, 
+            ease: "easeInOut", 
+            delay: 2 
+          }}
+          style={{
+            background: `radial-gradient(circle, ${intensity > 0.8 ? '#2a1a4a' : '#1a103a'}, transparent 60%)`
+          }}
+          className="absolute -bottom-1/4 -right-1/4 w-full h-full rounded-full blur-[100px]"
         />
+
+        {/* Intensity Flicker Overlay */}
+        {intensity > 0.7 && (
+          <motion.div 
+            animate={{ opacity: [0, 0.1, 0] }}
+            transition={{ duration: 0.1, repeat: Infinity, repeatType: "mirror" }}
+            className="absolute inset-0 bg-red-900/20 mix-blend-overlay"
+          />
+        )}
       </div>
 
       <header className="z-20 p-8 flex justify-between items-center bg-gradient-to-b from-black/50 to-transparent">
@@ -272,8 +333,8 @@ export const SabrinaInterface: React.FC = () => {
                 className="space-y-6"
               >
                 <h2 className="text-4xl md:text-6xl font-serif font-light leading-tight">
-                  She's waiting for <br />
-                  <span className="italic opacity-60">the other shoe to drop.</span>
+                  Will Saby <br />
+                  <span className="italic opacity-60 text-[#ff4e00]/60">trust you again?</span>
                 </h2>
                 <p className="text-sm md:text-base font-light text-[#8e9299] max-w-md mx-auto leading-relaxed">
                   Sabrina survived the worst. Now, trust is her greatest fear. 
@@ -298,29 +359,98 @@ export const SabrinaInterface: React.FC = () => {
               >
                 {/* Visualizer Circle */}
                 <div className="relative w-48 h-48 md:w-64 md:h-64 flex items-center justify-center">
+                  {/* Defensive Shards */}
+                  <AnimatePresence>
+                    {[0, 45, 90, 135, 180, 225, 270, 315].map((angle, i) => (
+                      <motion.div
+                        key={i}
+                        initial={{ opacity: 0, scale: 0 }}
+                        animate={{ 
+                          opacity: 0.05 + (intensity * 0.4), 
+                          scale: 1 + (intensity * 0.3),
+                        }}
+                        transition={{ duration: 0.5 }}
+                        className="absolute w-full h-full pointer-events-none"
+                        style={{ transform: `rotate(${angle}deg)` }}
+                      >
+                         <motion.div 
+                          animate={{ 
+                            y: [0, -10 * intensity, 0],
+                            rotate: isTalking ? [0, 360] : 0
+                          }}
+                          transition={{ 
+                            rotate: { duration: Math.max(2, 10 - (intensity * 8)), repeat: Infinity, ease: "linear" },
+                            y: { duration: 2, repeat: Infinity, ease: "easeInOut" }
+                          }}
+                          className="absolute top-0 left-1/2 -translate-x-1/2 w-[1px] h-6 bg-[#ff4e00]/40 blur-[1px]" 
+                        />
+                      </motion.div>
+                    ))}
+                  </AnimatePresence>
+
                   <motion.div 
                     animate={{
-                      scale: isTalking ? [1, 1.1, 1] : 1,
-                      opacity: isTalking ? [0.2, 0.5, 0.2] : 0.1
+                      scale: isTalking ? [1, 1.1 + (intensity * 0.2), 1] : 1,
+                      opacity: isTalking ? [0.2 + (intensity * 0.3), 0.5 + (intensity * 0.4), 0.2 + (intensity * 0.3)] : 0.1
                     }}
-                    transition={{ duration: 1.5, repeat: Infinity }}
-                    className="absolute inset-0 rounded-full border border-[#ff4e00] blur-md"
+                    transition={{ duration: Math.max(0.4, 1.5 - (intensity * 1.1)), repeat: Infinity }}
+                    style={{ borderColor: intensity > 0.5 ? '#ff2a00' : '#ff4e00' }}
+                    className="absolute inset-0 rounded-full border border-dashed blur-md"
                   />
-                  <div className="absolute inset-4 rounded-full border border-white/5 flex items-center justify-center overflow-hidden">
+                  <div className="absolute inset-4 rounded-full border border-white/5 flex items-center justify-center overflow-hidden bg-black/40">
+                    <AnimatePresence mode="wait">
+                      <motion.div
+                        key={mood}
+                        initial={{ opacity: 0, scale: 1.2, filter: 'blur(10px)' }}
+                        animate={{ 
+                          opacity: 1, 
+                          scale: 1 + (intensity * 0.1),
+                          filter: mood === 'Hyper-vigilant' 
+                            ? ['blur(0px)', 'blur(2px)', 'blur(0px)'] 
+                            : 'blur(0px)',
+                        }}
+                        transition={{ duration: 0.5 }}
+                        className="absolute inset-0 z-0"
+                      >
+                         {/* Placeholder for Sabrina Image - Using a stylized representation since quota is hit */}
+                         <div 
+                          className="w-full h-full bg-cover bg-center opacity-50 transition-all duration-1000"
+                          style={{ 
+                            backgroundImage: `url('https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&q=80&w=1000')`,
+                            filter: mood === 'Hyper-vigilant' ? 'grayscale(0.8) contrast(1.8) brightness(0.8)' : 
+                                    mood === 'Guarded' ? 'grayscale(0.4) contrast(1.4) brightness(0.9)' : 'grayscale(0.1) contrast(1.1)',
+                            transform: `scale(${1.1 + intensity * 0.2}) rotate(${intensity * 1.5}deg)`
+                          }}
+                         />
+                      </motion.div>
+                    </AnimatePresence>
+                    
+                    {/* Emotional Overlay */}
+                    <motion.div 
+                      animate={{ 
+                        backgroundColor: mood === 'Hyper-vigilant' ? 'rgba(255,0,0,0.1)' : 
+                                        mood === 'Guarded' ? 'rgba(255,100,0,0.05)' : 'rgba(0,0,0,0)'
+                      }}
+                      className="absolute inset-0 pointer-events-none mix-blend-overlay transition-colors duration-1000"
+                    />
+
                     <AnimatePresence>
                       {isTalking && (
                         <motion.div 
                           initial={{ opacity: 0 }}
                           animate={{ opacity: 1 }}
                           exit={{ opacity: 0 }}
-                          className="flex gap-1"
+                          className="flex gap-1 z-10"
                         >
                           {[...Array(8)].map((_, i) => (
                             <motion.div
                               key={i}
-                              animate={{ height: [10, 40, 20, 60, 10] }}
-                              transition={{ duration: 0.8, repeat: Infinity, delay: i * 0.1 }}
-                              className="w-[2px] bg-[#ff4e00]/40 rounded-full"
+                              animate={{ 
+                                height: [10, 40 + (intensity * 30), 20, 60 + (intensity * 20), 10],
+                                backgroundColor: intensity > 0.6 ? ['rgba(255,100,0,0.4)', 'rgba(255,0,0,0.6)', 'rgba(255,100,0,0.4)'] : 'rgba(255,78,0,0.4)'
+                              }}
+                              transition={{ duration: Math.max(0.3, 0.8 - (intensity * 0.5)), repeat: Infinity, delay: i * 0.1 }}
+                              className="w-[2px] rounded-full"
                             />
                           ))}
                         </motion.div>
@@ -331,15 +461,41 @@ export const SabrinaInterface: React.FC = () => {
                   <div className="z-10 flex flex-col items-center">
                     <motion.div
                       animate={{
-                        opacity: isTalking ? [0.5, 1, 0.5] : 0.3
+                        opacity: isTalking ? [0.5, 1, 0.5] : 0.3,
+                        scale: isTalking ? [1, 1.1 + (intensity * 0.15), 1] : 1,
+                        y: mood === 'Hyper-vigilant' ? [0, -2, 2, 0] : 0
                       }}
-                      transition={{ duration: 2, repeat: Infinity }}
+                      transition={{ 
+                        opacity: { duration: Math.max(0.5, 2 - (intensity * 1.5)), repeat: Infinity },
+                        y: { duration: 0.2, repeat: Infinity }
+                      }}
                     >
-                      <Heart className={`w-8 h-8 transition-colors duration-500 ${isTalking ? 'text-[#ff4e00]' : 'text-white/40'}`} />
+                      {mood === 'Hyper-vigilant' ? (
+                        <AlertTriangle className="w-8 h-8 text-red-500" />
+                      ) : mood === 'Guarded' ? (
+                        <Shield className="w-8 h-8 text-orange-400" />
+                      ) : (
+                        <Heart 
+                          className="w-8 h-8 transition-colors duration-500" 
+                          style={{ color: isTalking ? (intensity > 0.6 ? '#ff2a00' : '#ff4e00') : 'rgba(255,255,255,0.4)' }}
+                        />
+                      )}
                     </motion.div>
-                    <span className="mt-4 text-[9px] uppercase tracking-[0.2em] opacity-40 font-mono">
-                      {isTalking ? 'Sabrina is speaking...' : 'Listening...'}
-                    </span>
+                    <div className="mt-4 flex flex-col items-center gap-1">
+                      <span className="text-[9px] uppercase tracking-[0.2em] opacity-40 font-mono">
+                        {isTalking ? 'Sabrina is speaking...' : 'Listening...'}
+                      </span>
+                      <motion.span 
+                        animate={{ opacity: [0.4, 0.7, 0.4] }}
+                        transition={{ duration: 2, repeat: Infinity }}
+                        className={`text-[7px] uppercase tracking-[0.3em] font-mono ${
+                          mood === 'Hyper-vigilant' ? 'text-red-500' : 
+                          mood === 'Guarded' ? 'text-orange-400' : 'text-white/10'
+                        }`}
+                      >
+                        {mood}
+                      </motion.span>
+                    </div>
                   </div>
                 </div>
 
@@ -405,24 +561,47 @@ export const SabrinaInterface: React.FC = () => {
                 </div>
 
                 {/* Text Input for Sabrina */}
-                <form 
-                  onSubmit={handleSendText}
-                  className="w-full max-w-md relative group border-b border-white/5 focus-within:border-[#ff4e00]/30 transition-all px-4"
-                >
-                  <input
-                    type="text"
-                    value={inputText}
-                    onChange={(e) => setInputText(e.target.value)}
-                    placeholder="Type something to Sabrina..."
-                    className="w-full bg-transparent py-4 text-sm font-light focus:outline-none placeholder:opacity-20 placeholder:italic"
-                  />
-                  <button 
-                    type="submit"
-                    className="absolute right-6 top-1/2 -translate-y-1/2 opacity-0 group-focus-within:opacity-100 transition-opacity"
+                <div className="w-full max-w-xl px-4 space-y-4">
+                  <form 
+                    onSubmit={handleSendText}
+                    className="relative flex items-center gap-3 bg-white/[0.03] border border-white/10 rounded-2xl px-5 py-2 focus-within:border-[#ff4e00]/40 transition-all group backdrop-blur-sm"
                   >
-                    <Heart className="w-4 h-4 text-[#ff4e00]/50" />
-                  </button>
-                </form>
+                    <button 
+                      type="button" 
+                      className="p-2 opacity-20 hover:opacity-100 hover:text-[#ff4e00] transition-opacity cursor-not-allowed"
+                      title="Attachments coming soon"
+                    >
+                      <Paperclip className="w-4 h-4" />
+                    </button>
+                    
+                    <input
+                      type="text"
+                      value={inputText}
+                      onChange={(e) => setInputText(e.target.value)}
+                      placeholder="Message Sabrina..."
+                      className="flex-1 bg-transparent py-3 text-sm font-light focus:outline-none placeholder:opacity-20 placeholder:italic"
+                    />
+                    
+                    <button 
+                      type="submit"
+                      disabled={!inputText.trim()}
+                      className={`p-2.5 rounded-xl transition-all ${
+                        inputText.trim() 
+                          ? 'bg-[#ff4e00]/10 text-[#ff4e00] hover:bg-[#ff4e00]/20' 
+                          : 'opacity-20 grayscale pointer-events-none'
+                      }`}
+                    >
+                      <Send className="w-4 h-4" />
+                    </button>
+                  </form>
+                  
+                  {/* Subtle Input Hint */}
+                  <div className="flex justify-center">
+                    <span className="text-[7px] uppercase tracking-[0.4em] opacity-10">
+                      Echo protocol active • End-to-end guarded
+                    </span>
+                  </div>
+                </div>
 
                 <div className="space-y-4 pt-4">
                   <div className="flex justify-center gap-8">
