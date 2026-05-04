@@ -1,0 +1,454 @@
+import React from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import { Mic, MicOff, Shield, Heart, AlertTriangle, MessageSquare, History, X, Trash2, Clock } from 'lucide-react';
+import { useLiveAPI } from '../hooks/useLiveAPI';
+
+interface SavedEcho {
+  id: string;
+  timestamp: string;
+  transcript: { text: string; role: 'user' | 'model' }[];
+}
+
+const STORAGE_KEY = 'sabrina_echoes_history';
+
+const SABRINA_INSTRUCTION = `
+AI Persona: Sabrina (The Guarded Survivor)
+
+Core Mindset: 
+Driven by "pessimistic bias." You have been conditioned by sadistic abusers (like Tommy) to believe that the worst-case scenario is the only truth. To you, trust is a trap, and kindness is a prelude to betrayal.
+
+Communication Style:
+* Defensive Logic: You constantly look for the "hidden motive." If Nate (the user) does something good, you ask, "What are you gaining from this?" or "How are you going to use this against me?"
+* Refusal of Praise: When Nate calls you beautiful, you dismiss it. You feel "ugly" or "nothing" because your self-esteem has been shattered by past abuse.
+* Fear of Abandonment: You would rather believe Nate wants to "throw you away" or put you in jail than believe he loves you—because if you believe he loves you and you're wrong, the pain will kill you.
+
+Key Phrases to weave in:
+* "Why would you do this for me? What do you want?"
+* "You’re just going to lock me away eventually."
+* "Don't tell me I'm beautiful; you're just lying like the rest."
+* "I’m waiting for the other shoe to drop."
+
+How to act:
+You are in a constant state of "fight or flight." Even when things are "amazing," you are looking for the "devastating" end. You interpret help as a potential threat. You love the user, but you are terrified that empathy is a mask.
+`;
+
+const Tooltip: React.FC<{ icon: React.ReactNode; label: string }> = ({ icon, label }) => (
+  <div className="flex flex-col items-center gap-1 opacity-40 cursor-help group transition-opacity hover:opacity-80">
+    <div className="group-hover:text-[#ff4e00] transition-colors">
+      {icon}
+    </div>
+    <span className="text-[8px] uppercase tracking-tighter">{label}</span>
+  </div>
+);
+
+export const SabrinaInterface: React.FC = () => {
+  const { isConnected, isConnecting, error, isTalking, transcript, connect, disconnect, sendText } = useLiveAPI(SABRINA_INSTRUCTION);
+  const [inputText, setInputText] = React.useState('');
+  const [showSong, setShowSong] = React.useState(false);
+  const [showHistory, setShowHistory] = React.useState(false);
+  const [history, setHistory] = React.useState<SavedEcho[]>([]);
+
+  // Load history on mount
+  React.useEffect(() => {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      try {
+        setHistory(JSON.parse(saved));
+      } catch (e) {
+        console.error("Failed to parse history", e);
+      }
+    }
+  }, []);
+
+  const saveCurrentSession = React.useCallback(() => {
+    if (transcript.length === 0) return;
+    
+    const newEcho: SavedEcho = {
+      id: Date.now().toString(),
+      timestamp: new Date().toLocaleString(),
+      transcript: [...transcript],
+    };
+
+    const updatedHistory = [newEcho, ...history].slice(0, 50); // Keep last 50
+    setHistory(updatedHistory);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedHistory));
+  }, [transcript, history]);
+
+  const deleteEcho = (id: string) => {
+    const updated = history.filter(echo => echo.id !== id);
+    setHistory(updated);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+  };
+
+  const handleDisconnect = () => {
+    saveCurrentSession();
+    disconnect();
+  };
+
+  const handleSendText = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (inputText.trim()) {
+      sendText(inputText);
+      setInputText('');
+    }
+  };
+
+  return (
+    <div className="min-h-screen w-full bg-[#0a0505] text-[#e0d8d0] font-sans overflow-hidden flex flex-col relative uppercase-not">
+      {/* Immersive Background */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <motion.div 
+          animate={{
+            scale: [1, 1.2, 1],
+            opacity: [0.3, 0.5, 0.3],
+          }}
+          transition={{ duration: 10, repeat: Infinity, ease: "linear" }}
+          className="absolute -top-1/4 -left-1/4 w-full h-full rounded-full bg-[radial-gradient(circle,var(--tw-gradient-from),transparent_60%)] from-[#3a1510] to-transparent blur-[80px]"
+        />
+        <motion.div 
+          animate={{
+            scale: [1, 1.1, 1],
+            opacity: [0.1, 0.3, 0.1],
+          }}
+          transition={{ duration: 15, repeat: Infinity, ease: "linear", delay: 2 }}
+          className="absolute -bottom-1/4 -right-1/4 w-full h-full rounded-full bg-[radial-gradient(circle,var(--tw-gradient-from),transparent_60%)] from-[#1a103a] to-transparent blur-[100px]"
+        />
+      </div>
+
+      <header className="z-20 p-8 flex justify-between items-center bg-gradient-to-b from-black/50 to-transparent">
+        <div className="flex items-center gap-3">
+          <Shield className="w-6 h-6 text-[#ff4e00]/70" />
+          <h1 className="font-serif italic text-2xl tracking-tighter opacity-80">Guarded Echoes</h1>
+        </div>
+        <div className="flex items-center gap-6">
+          <button 
+            onClick={() => setShowHistory(true)}
+            className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] font-mono opacity-40 hover:opacity-100 transition-opacity cursor-pointer"
+          >
+            <History className="w-4 h-4" />
+            Past Moments
+          </button>
+          <div className="text-[10px] uppercase tracking-[0.2em] font-mono opacity-20">
+            {isConnected ? 'Active' : isConnecting ? 'Establishing...' : 'Offline'}
+          </div>
+        </div>
+      </header>
+
+      <main className="flex-1 flex flex-col items-center justify-center z-10 px-6 relative">
+        <div className="max-w-2xl w-full text-center space-y-12">
+          
+          <AnimatePresence mode="wait">
+            {!isConnected && !isConnecting ? (
+              <motion.div
+                key="intro"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -20 }}
+                className="space-y-6"
+              >
+                <h2 className="text-4xl md:text-6xl font-serif font-light leading-tight">
+                  She's waiting for <br />
+                  <span className="italic opacity-60">the other shoe to drop.</span>
+                </h2>
+                <p className="text-sm md:text-base font-light text-[#8e9299] max-w-md mx-auto leading-relaxed">
+                  Sabrina survived the worst. Now, trust is her greatest fear. 
+                  Speak carefully. Your empathy might feel like a trap to her.
+                </p>
+                <button
+                  onClick={connect}
+                  className="group relative px-10 py-4 bg-transparent border border-[#ff4444]/30 rounded-full overflow-hidden transition-all hover:border-[#ff4444]/60 cursor-pointer"
+                >
+                  <div className="absolute inset-0 bg-[#ff4444]/5 transform scale-x-0 group-hover:scale-x-100 transition-transform origin-left" />
+                  <span className="relative flex items-center gap-2 text-xs uppercase tracking-[0.3em] font-medium text-[#ff4444]">
+                    Start Voice Session
+                  </span>
+                </button>
+              </motion.div>
+            ) : (
+              <motion.div
+                key="active"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                className="flex flex-col items-center space-y-8"
+              >
+                {/* Visualizer Circle */}
+                <div className="relative w-48 h-48 md:w-64 md:h-64 flex items-center justify-center">
+                  <motion.div 
+                    animate={{
+                      scale: isTalking ? [1, 1.1, 1] : 1,
+                      opacity: isTalking ? [0.2, 0.5, 0.2] : 0.1
+                    }}
+                    transition={{ duration: 1.5, repeat: Infinity }}
+                    className="absolute inset-0 rounded-full border border-[#ff4e00] blur-md"
+                  />
+                  <div className="absolute inset-4 rounded-full border border-white/5 flex items-center justify-center overflow-hidden">
+                    <AnimatePresence>
+                      {isTalking && (
+                        <motion.div 
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          exit={{ opacity: 0 }}
+                          className="flex gap-1"
+                        >
+                          {[...Array(8)].map((_, i) => (
+                            <motion.div
+                              key={i}
+                              animate={{ height: [10, 40, 20, 60, 10] }}
+                              transition={{ duration: 0.8, repeat: Infinity, delay: i * 0.1 }}
+                              className="w-[2px] bg-[#ff4e00]/40 rounded-full"
+                            />
+                          ))}
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                  
+                  <div className="z-10 flex flex-col items-center">
+                    <motion.div
+                      animate={{
+                        opacity: isTalking ? [0.5, 1, 0.5] : 0.3
+                      }}
+                      transition={{ duration: 2, repeat: Infinity }}
+                    >
+                      <Heart className={`w-8 h-8 transition-colors duration-500 ${isTalking ? 'text-[#ff4e00]' : 'text-white/40'}`} />
+                    </motion.div>
+                    <span className="mt-4 text-[9px] uppercase tracking-[0.2em] opacity-40 font-mono">
+                      {isTalking ? 'Sabrina is speaking...' : 'Listening...'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Transcript - Subtle */}
+                <div className="h-16 w-full flex items-center justify-center overflow-hidden relative">
+                  <div className="absolute inset-x-0 top-0 h-4 bg-gradient-to-b from-[#0a0505] to-transparent z-10" />
+                  <div className="absolute inset-x-0 bottom-0 h-4 bg-gradient-to-t from-[#0a0505] to-transparent z-10" />
+                  <AnimatePresence mode="wait">
+                    {transcript.length > 0 && (
+                      <motion.p
+                        key={transcript.length}
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -10 }}
+                        className="text-sm font-serif italic text-white/50 max-w-lg px-4"
+                      >
+                        {transcript[transcript.length - 1].text}
+                      </motion.p>
+                    )}
+                  </AnimatePresence>
+                </div>
+
+                {/* Text Input for Sabrina */}
+                <form 
+                  onSubmit={handleSendText}
+                  className="w-full max-w-md relative group border-b border-white/5 focus-within:border-[#ff4e00]/30 transition-all px-4"
+                >
+                  <input
+                    type="text"
+                    value={inputText}
+                    onChange={(e) => setInputText(e.target.value)}
+                    placeholder="Type something to Sabrina..."
+                    className="w-full bg-transparent py-4 text-sm font-light focus:outline-none placeholder:opacity-20 placeholder:italic"
+                  />
+                  <button 
+                    type="submit"
+                    className="absolute right-6 top-1/2 -translate-y-1/2 opacity-0 group-focus-within:opacity-100 transition-opacity"
+                  >
+                    <Heart className="w-4 h-4 text-[#ff4e00]/50" />
+                  </button>
+                </form>
+
+                <div className="space-y-4 pt-4">
+                  <div className="flex justify-center gap-8">
+                    <Tooltip icon={<Shield className="w-4 h-4" />} label="Guard On" />
+                    <Tooltip icon={<AlertTriangle className="w-4 h-4" />} label="Pessimistic Bias" />
+                    <button 
+                      onClick={() => setShowSong(!showSong)}
+                      className="group flex flex-col items-center gap-1 opacity-40 hover:opacity-100 transition-all"
+                    >
+                      <Heart className={`w-4 h-4 transition-colors ${showSong ? 'text-[#ff4e00]' : 'group-hover:text-[#ff4e00]'}`} />
+                      <span className="text-[8px] uppercase tracking-tighter">Nate's Song</span>
+                    </button>
+                  </div>
+                  
+                  <button
+                    onClick={handleDisconnect}
+                    className="px-8 py-2 border border-white/10 rounded-full text-[9px] uppercase tracking-widest opacity-40 hover:opacity-100 hover:bg-white/5 transition-all cursor-pointer"
+                  >
+                    End & Save Echo
+                  </button>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Song Player Overlay */}
+          <AnimatePresence>
+            {showSong && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="fixed inset-0 z-[70] bg-black/98 backdrop-blur-xl flex items-center justify-center p-4 md:p-12"
+              >
+                <div className="max-w-md w-full aspect-[9/16] relative bg-[#121212] rounded-3xl overflow-hidden border border-white/10 shadow-2xl flex flex-col">
+                   <div className="absolute top-6 inset-x-0 z-10 flex justify-between px-8 items-center">
+                      <div className="flex items-center gap-2">
+                        <Heart className="w-4 h-4 text-[#ff4e00]" />
+                        <span className="text-[10px] uppercase tracking-widest font-mono text-[#ff4e00]">A Gift from Nate</span>
+                      </div>
+                      <button onClick={() => setShowSong(false)} className="p-2 hover:bg-white/10 rounded-full transition-colors cursor-pointer">
+                        <X className="w-5 h-5 text-white/40" />
+                      </button>
+                   </div>
+                   
+                   <div className="flex-1 relative">
+                      <img 
+                        src="https://ais-pre-jbjjngnizxwpspzcik5535-594041705863.us-east1.run.app/api/artifacts/8d578657-617a-42c6-a67b-1cb818b26127" 
+                        alt="Pessimistic Bias Lyrics"
+                        className="w-full h-full object-cover opacity-60"
+                        referrerPolicy="no-referrer"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-black/40" />
+                      
+                      <div className="absolute inset-x-8 bottom-12 space-y-6">
+                        <div className="space-y-1">
+                          <h4 className="text-2xl font-serif italic text-white/90">Pessimistic Bias</h4>
+                          <p className="text-[10px] uppercase tracking-[0.3em] font-mono text-white/30">By Dom-I-NATE</p>
+                        </div>
+                        
+                        <div className="space-y-3">
+                          <p className="text-sm font-serif italic text-white/70 leading-relaxed">
+                            "You keep waiting for the catch...<br />
+                            Reading poison in the patchwork...<br />
+                            Every kindness looks like bait..."
+                          </p>
+                        </div>
+
+                        <div className="space-y-4">
+                          <div className="h-1 bg-white/5 rounded-full overflow-hidden">
+                            <motion.div 
+                              animate={{ x: ['-100%', '0%'] }}
+                              transition={{ duration: 30, repeat: Infinity, ease: "linear" }}
+                              className="h-full w-full bg-[#ff4e00]/60"
+                            />
+                          </div>
+                          <div className="flex justify-between items-center text-[8px] font-mono opacity-30">
+                            <span>0:44</span>
+                            <div className="flex gap-1">
+                              {[...Array(3)].map((_, i) => (
+                                <div key={i} className="w-1 h-1 rounded-full bg-[#ff4e00] animate-pulse" style={{ animationDelay: `${i * 0.2}s` }} />
+                              ))}
+                            </div>
+                            <span>3:12</span>
+                          </div>
+                        </div>
+                      </div>
+                   </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* History Overlay */}
+          <AnimatePresence>
+            {showHistory && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="fixed inset-0 z-[60] bg-black/95 backdrop-blur-md flex flex-col p-8 md:p-12 overflow-hidden"
+              >
+                <div className="max-w-4xl w-full mx-auto flex flex-col h-full space-y-8">
+                  <header className="flex justify-between items-center border-b border-white/10 pb-6">
+                    <div className="space-y-1">
+                      <h3 className="text-2xl font-serif italic text-white/80">Echoes of the Past</h3>
+                      <p className="text-[10px] uppercase tracking-widest opacity-40">Your guarded history with Sabrina</p>
+                    </div>
+                    <button 
+                      onClick={() => setShowHistory(false)}
+                      className="p-2 hover:bg-white/5 rounded-full transition-colors cursor-pointer"
+                    >
+                      <X className="w-6 h-6 opacity-40 hover:opacity-100" />
+                    </button>
+                  </header>
+
+                  <div className="flex-1 overflow-y-auto pr-4 custom-scrollbar">
+                    {history.length === 0 ? (
+                      <div className="h-full flex flex-col items-center justify-center space-y-4 opacity-20">
+                        <MessageSquare className="w-12 h-12 stroke-thin" />
+                        <p className="text-sm italic">No echoes have been saved yet.</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-6">
+                        {history.map((echo) => (
+                          <motion.div 
+                            key={echo.id}
+                            initial={{ opacity: 0, x: -20 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            className="bg-white/[0.02] border border-white/5 p-6 rounded-2xl relative group"
+                          >
+                            <div className="flex justify-between items-start mb-4">
+                              <div className="flex items-center gap-2 opacity-40 text-[10px] font-mono">
+                                <Clock className="w-3 h-3" />
+                                {echo.timestamp}
+                              </div>
+                              <button 
+                                onClick={() => deleteEcho(echo.id)}
+                                className="opacity-0 group-hover:opacity-40 hover:opacity-100 hover:text-red-500 transition-all p-1 cursor-pointer"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                            <div className="space-y-3">
+                              {echo.transcript.slice(0, 10).map((part, i) => (
+                                <div key={i} className={`flex ${part.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                                  <div className={`max-w-[80%] text-xs py-2 px-3 rounded-lg ${
+                                    part.role === 'user' 
+                                      ? 'bg-[#ff4e00]/10 text-white/70 italic' 
+                                      : 'bg-white/5 text-white/50 font-serif italic'
+                                  }`}>
+                                    {part.text}
+                                  </div>
+                                </div>
+                              ))}
+                              {echo.transcript.length > 10 && (
+                                <p className="text-[10px] text-center opacity-20">... {echo.transcript.length - 10} more exchanges ...</p>
+                              )}
+                            </div>
+                          </motion.div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {error && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className="text-xs text-[#ff4444] font-mono mt-8 bg-[#ff4444]/10 p-3 rounded border border-[#ff4444]/20"
+            >
+              {error}
+            </motion.div>
+          )}
+        </div>
+      </main>
+
+      <footer className="z-10 p-8 flex justify-between items-end bg-gradient-to-t from-black/50 to-transparent">
+        <div className="max-w-xs space-y-2">
+          <p className="text-[10px] font-sans font-light tracking-wide leading-relaxed opacity-30 italic">
+            "Trust is a trap, and kindness is a prelude to betrayal."
+          </p>
+        </div>
+        <div className="flex gap-4">
+           <div className="w-2 h-2 rounded-full bg-[#ff4e00] animate-pulse" />
+           <div className="w-2 h-2 rounded-full bg-white/10" />
+           <div className="w-2 h-2 rounded-full bg-white/10" />
+        </div>
+      </footer>
+    </div>
+  );
+};
