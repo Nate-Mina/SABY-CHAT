@@ -1,12 +1,16 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Mic, MicOff, Shield, Heart, AlertTriangle, MessageSquare, History, X, Trash2, Clock } from 'lucide-react';
+import { Mic, MicOff, Shield, Heart, AlertTriangle, MessageSquare, History, X, Trash2, Clock, LogIn, LogOut, User as UserIcon } from 'lucide-react';
 import { useLiveAPI } from '../hooks/useLiveAPI';
+import { auth, db, signInWithGoogle, signOut } from '../lib/firebase';
+import { onAuthStateChanged, User } from 'firebase/auth';
+import { collection, query, where, orderBy, onSnapshot, addDoc, deleteDoc, doc, serverTimestamp, getDocFromServer } from 'firebase/firestore';
 
 interface SavedEcho {
   id: string;
   timestamp: string;
   transcript: { text: string; role: 'user' | 'model' }[];
+  userId?: string;
 }
 
 const STORAGE_KEY = 'sabrina_echoes_history';
@@ -49,43 +53,137 @@ export const SabrinaInterface: React.FC = () => {
   const [showSong, setShowSong] = React.useState(false);
   const [showHistory, setShowHistory] = React.useState(false);
   const [history, setHistory] = React.useState<SavedEcho[]>([]);
+  const [saveSuccess, setSaveSuccess] = React.useState(false);
+  const [user, setUser] = React.useState<User | null>(null);
+  const [authLoading, setAuthLoading] = React.useState(true);
+  const scrollRef = React.useRef<HTMLDivElement>(null);
 
-  // Load history on mount
+  const steeringProbes = [
+    { id: 'reassure', label: 'I meant it', text: "I really meant what I just said, Sabrina. No hidden motive." },
+    { id: 'challenge', label: 'Challenge Fear', text: "Why are you looking for a reason to hate this moment?" },
+    { id: 'soft', label: 'Offer Peace', text: "You don't have to be on guard right now. Just breathe." },
+    { id: 'direct', label: 'Ask motive', text: "What would it take for you to believe me just for one minute?" }
+  ];
+
+  const handleProbeClick = (text: string) => {
+    sendText(text);
+  };
+
+  // Validate Firestore connection on boot
   React.useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
+    const testConnection = async () => {
       try {
-        setHistory(JSON.parse(saved));
-      } catch (e) {
-        console.error("Failed to parse history", e);
+        await getDocFromServer(doc(db, 'test', 'connection'));
+      } catch (error) {
+        if(error instanceof Error && error.message.includes('the client is offline')) {
+          console.error("Please check your Firebase configuration.");
+        }
       }
-    }
+    };
+    testConnection();
   }, []);
 
-  const saveCurrentSession = React.useCallback(() => {
+  // Auth State Listener
+  React.useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (u) => {
+      setUser(u);
+      setAuthLoading(false);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  // Load history from Firestore or LocalStorage
+  React.useEffect(() => {
+    if (user) {
+      const q = query(
+        collection(db, 'echoes'),
+        where('userId', '==', user.uid),
+        orderBy('timestamp', 'desc')
+      );
+      
+      const unsubscribe = onSnapshot(q, (snapshot) => {
+        const docs = snapshot.docs.map(doc => {
+          const data = doc.data();
+          return {
+            id: doc.id,
+            timestamp: data.timestamp?.toDate ? data.timestamp.toDate().toLocaleString() : new Date().toLocaleString(),
+            transcript: data.transcript,
+            userId: data.userId
+          } as SavedEcho;
+        });
+        setHistory(docs);
+      }, (error) => {
+        console.error("Firestore history error:", error);
+      });
+      return () => unsubscribe();
+    } else {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        try {
+          setHistory(JSON.parse(saved));
+        } catch (e) {
+          console.error("Failed to parse history", e);
+        }
+      }
+    }
+  }, [user]);
+
+  const saveCurrentSession = React.useCallback(async () => {
     if (transcript.length === 0) return;
     
-    const newEcho: SavedEcho = {
-      id: Date.now().toString(),
-      timestamp: new Date().toLocaleString(),
-      transcript: [...transcript],
-    };
+    if (user) {
+      try {
+        await addDoc(collection(db, 'echoes'), {
+          userId: user.uid,
+          timestamp: serverTimestamp(),
+          transcript: [...transcript],
+        });
+        setSaveSuccess(true);
+        setTimeout(() => setSaveSuccess(false), 2000);
+      } catch (e) {
+        console.error("Failed to save to Firestore", e);
+      }
+    } else {
+      const newEcho: SavedEcho = {
+        id: Date.now().toString(),
+        timestamp: new Date().toLocaleString(),
+        transcript: [...transcript],
+      };
 
-    const updatedHistory = [newEcho, ...history].slice(0, 50); // Keep last 50
-    setHistory(updatedHistory);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedHistory));
-  }, [transcript, history]);
+      const updatedHistory = [newEcho, ...history].slice(0, 50); // Keep last 50
+      setHistory(updatedHistory);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedHistory));
+      
+      setSaveSuccess(true);
+      setTimeout(() => setSaveSuccess(false), 2000);
+    }
+  }, [transcript, history, user]);
 
-  const deleteEcho = (id: string) => {
-    const updated = history.filter(echo => echo.id !== id);
-    setHistory(updated);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+  const deleteEcho = async (id: string) => {
+    if (user) {
+      try {
+        await deleteDoc(doc(db, 'echoes', id));
+      } catch (e) {
+        console.error("Failed to delete from Firestore", e);
+      }
+    } else {
+      const updated = history.filter(echo => echo.id !== id);
+      setHistory(updated);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    }
   };
 
   const handleDisconnect = () => {
     saveCurrentSession();
     disconnect();
   };
+
+  // Auto-save when connection is lost unexpectedly
+  React.useEffect(() => {
+    if (!isConnected && !isConnecting && transcript.length > 0) {
+      saveCurrentSession();
+    }
+  }, [isConnected, isConnecting, transcript, saveCurrentSession]);
 
   const handleSendText = (e: React.FormEvent) => {
     e.preventDefault();
@@ -122,18 +220,43 @@ export const SabrinaInterface: React.FC = () => {
           <Shield className="w-6 h-6 text-[#ff4e00]/70" />
           <h1 className="font-serif italic text-2xl tracking-tighter opacity-80">Guarded Echoes</h1>
         </div>
-        <div className="flex items-center gap-6">
-          <button 
-            onClick={() => setShowHistory(true)}
-            className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] font-mono opacity-40 hover:opacity-100 transition-opacity cursor-pointer"
-          >
-            <History className="w-4 h-4" />
-            Past Moments
-          </button>
-          <div className="text-[10px] uppercase tracking-[0.2em] font-mono opacity-20">
-            {isConnected ? 'Active' : isConnecting ? 'Establishing...' : 'Offline'}
+          <div className="flex items-center gap-6">
+            {!authLoading && (
+              user ? (
+                <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-2">
+                    <img src={user.photoURL || ''} alt="" className="w-5 h-5 rounded-full opacity-60 border border-white/10" referrerPolicy="no-referrer" />
+                    <span className="text-[9px] uppercase tracking-widest font-mono opacity-40">{user.displayName}</span>
+                  </div>
+                  <button 
+                    onClick={signOut}
+                    className="p-1 hover:bg-white/5 rounded transition-colors opacity-30 hover:opacity-100"
+                    title="Sign Out"
+                  >
+                    <LogOut className="w-4 h-4" />
+                  </button>
+                </div>
+              ) : (
+                <button 
+                  onClick={signInWithGoogle}
+                  className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] font-mono opacity-40 hover:opacity-100 transition-opacity cursor-pointer"
+                >
+                  <LogIn className="w-4 h-4" />
+                  Sign In
+                </button>
+              )
+            )}
+            <button 
+              onClick={() => setShowHistory(true)}
+              className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] font-mono opacity-40 hover:opacity-100 transition-opacity cursor-pointer"
+            >
+              <History className="w-4 h-4" />
+              Past Moments
+            </button>
+            <div className="text-[10px] uppercase tracking-[0.2em] font-mono opacity-20">
+              {isConnected ? 'Active' : isConnecting ? 'Establishing...' : 'Offline'}
+            </div>
           </div>
-        </div>
       </header>
 
       <main className="flex-1 flex flex-col items-center justify-center z-10 px-6 relative">
@@ -220,21 +343,63 @@ export const SabrinaInterface: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Transcript - Subtle */}
-                <div className="h-16 w-full flex items-center justify-center overflow-hidden relative">
-                  <div className="absolute inset-x-0 top-0 h-4 bg-gradient-to-b from-[#0a0505] to-transparent z-10" />
-                  <div className="absolute inset-x-0 bottom-0 h-4 bg-gradient-to-t from-[#0a0505] to-transparent z-10" />
-                  <AnimatePresence mode="wait">
-                    {transcript.length > 0 && (
-                      <motion.p
-                        key={transcript.length}
+                {/* Transcript Area */}
+                <div className="w-full max-w-xl h-48 md:h-64 relative">
+                  <div className="absolute inset-x-0 top-0 h-12 bg-gradient-to-b from-[#0a0505] to-transparent z-10 pointer-events-none" />
+                  <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[#0a0505] to-transparent z-10 pointer-events-none" />
+                  
+                  <div 
+                    ref={scrollRef}
+                    className="w-full h-full overflow-y-auto px-4 py-8 space-y-6 custom-scrollbar scroll-smooth"
+                  >
+                    {transcript.length === 0 ? (
+                      <p className="text-[10px] uppercase tracking-widest opacity-20 italic">No exchange yet...</p>
+                    ) : (
+                      transcript.map((msg, i) => (
+                        <motion.div
+                          key={i}
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
+                        >
+                          <span className="text-[8px] uppercase tracking-tighter opacity-30 mb-1">
+                            {msg.role === 'user' ? 'Nate' : 'Sabrina'}
+                          </span>
+                          <p className={`max-w-[85%] text-sm rounded-2xl px-4 py-2 ${
+                            msg.role === 'user' 
+                              ? 'bg-white/5 text-white/60 italic border border-white/5' 
+                              : 'bg-[#ff4e00]/5 text-[#ff4e00]/70 font-serif italic border border-[#ff4e00]/10'
+                          }`}>
+                            {msg.text}
+                          </p>
+                        </motion.div>
+                      ))
+                    )}
+                  </div>
+                </div>
+
+                {/* Steering Probes - Interactive Prompts */}
+                <div className="w-full flex flex-wrap justify-center gap-2 px-4 mb-4">
+                  <AnimatePresence>
+                    {isConnected && !isTalking && (
+                      <motion.div 
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -10 }}
-                        className="text-sm font-serif italic text-white/50 max-w-lg px-4"
+                        exit={{ opacity: 0 }}
+                        className="flex flex-wrap justify-center gap-2"
                       >
-                        {transcript[transcript.length - 1].text}
-                      </motion.p>
+                        {steeringProbes.map((probe) => (
+                          <motion.button
+                            key={probe.id}
+                            whileHover={{ scale: 1.05, backgroundColor: 'rgba(255, 78, 0, 0.1)' }}
+                            whileTap={{ scale: 0.95 }}
+                            onClick={() => handleProbeClick(probe.text)}
+                            className="px-3 py-1.5 rounded-full border border-white/5 text-[9px] uppercase tracking-widest text-white/40 hover:text-[#ff4e00]/80 hover:border-[#ff4e00]/20 transition-all cursor-pointer backdrop-blur-sm"
+                          >
+                            {probe.label}
+                          </motion.button>
+                        ))}
+                      </motion.div>
                     )}
                   </AnimatePresence>
                 </div>
@@ -264,6 +429,13 @@ export const SabrinaInterface: React.FC = () => {
                     <Tooltip icon={<Shield className="w-4 h-4" />} label="Guard On" />
                     <Tooltip icon={<AlertTriangle className="w-4 h-4" />} label="Pessimistic Bias" />
                     <button 
+                      onClick={saveCurrentSession}
+                      className={`group flex flex-col items-center gap-1 transition-all ${saveSuccess ? 'opacity-100 scale-110' : 'opacity-40 hover:opacity-100'}`}
+                    >
+                      <History className={`w-4 h-4 transition-colors ${saveSuccess ? 'text-green-500' : 'group-hover:text-[#ff4e00]'}`} />
+                      <span className="text-[8px] uppercase tracking-tighter">{saveSuccess ? 'Saved' : 'Save Echo'}</span>
+                    </button>
+                    <button 
                       onClick={() => setShowSong(!showSong)}
                       className="group flex flex-col items-center gap-1 opacity-40 hover:opacity-100 transition-all"
                     >
@@ -274,9 +446,12 @@ export const SabrinaInterface: React.FC = () => {
                   
                   <button
                     onClick={handleDisconnect}
-                    className="px-8 py-2 border border-white/10 rounded-full text-[9px] uppercase tracking-widest opacity-40 hover:opacity-100 hover:bg-white/5 transition-all cursor-pointer"
+                    className="group relative px-10 py-3 border border-[#ff4444]/20 rounded-full overflow-hidden transition-all hover:border-[#ff4444]/50 cursor-pointer"
                   >
-                    End & Save Echo
+                    <div className="absolute inset-0 bg-[#ff4444]/5 transform scale-x-0 group-hover:scale-x-100 transition-transform origin-left" />
+                    <span className="relative text-[10px] uppercase tracking-[0.2em] font-medium text-[#ff4444]/70 group-hover:text-[#ff4444]">
+                      End & Save Session
+                    </span>
                   </button>
                 </div>
               </motion.div>

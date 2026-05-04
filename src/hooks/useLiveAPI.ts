@@ -24,7 +24,7 @@ export const useLiveAPI = (systemInstruction: string) => {
   const sessionRef = useRef<any>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const processorRef = useRef<ScriptProcessorNode | null>(null);
+  const workletNodeRef = useRef<AudioWorkletNode | null>(null);
   const audioQueueRef = useRef<Float32Array[]>([]);
   const isPlayingRef = useRef(false);
   const nextPlayTimeRef = useRef(0);
@@ -34,9 +34,9 @@ export const useLiveAPI = (systemInstruction: string) => {
       sessionRef.current.close();
       sessionRef.current = null;
     }
-    if (processorRef.current) {
-      processorRef.current.disconnect();
-      processorRef.current = null;
+    if (workletNodeRef.current) {
+      workletNodeRef.current.disconnect();
+      workletNodeRef.current = null;
     }
     if (streamRef.current) {
       streamRef.current.getTracks().forEach(track => track.stop());
@@ -46,7 +46,7 @@ export const useLiveAPI = (systemInstruction: string) => {
       audioContextRef.current.close();
       audioContextRef.current = null;
     }
-    setState(prev => ({ ...prev, isConnected: false, isConnecting: false, isTalking: false }));
+    setState(prev => ({ ...prev, isConnected: false, isConnecting: false, isTalking: false, transcript: [] }));
     isPlayingRef.current = false;
     audioQueueRef.current = [];
   }, []);
@@ -54,21 +54,19 @@ export const useLiveAPI = (systemInstruction: string) => {
   const playAudioChunk = useCallback((floatData: Float32Array) => {
     if (!audioContextRef.current) return;
 
-    const buffer = audioContextRef.current.createBuffer(1, floatData.length, 24000); // Live API usually returns 24kHz or model specific
+    const buffer = audioContextRef.current.createBuffer(1, floatData.length, 24000); 
     buffer.copyToChannel(floatData, 0);
 
     const source = audioContextRef.current.createBufferSource();
     source.buffer = buffer;
     source.connect(audioContextRef.current.destination);
 
-    // Schedule playback for gapless
     const startTime = Math.max(audioContextRef.current.currentTime, nextPlayTimeRef.current);
     source.start(startTime);
     nextPlayTimeRef.current = startTime + buffer.duration;
     
     setState(prev => ({ ...prev, isTalking: true }));
     source.onended = () => {
-      // Logic to detect if it's the last chunk could be added
       if (audioContextRef.current && audioContextRef.current.currentTime >= nextPlayTimeRef.current - 0.1) {
         setState(prev => ({ ...prev, isTalking: false }));
       }
@@ -83,16 +81,22 @@ export const useLiveAPI = (systemInstruction: string) => {
     try {
       const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
       
-      // Initialize Audio
       audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)({
-        sampleRate: 16000, // We record at 16k for the API
+        sampleRate: 16000, 
       });
+
+      // Load AudioWorklet
+      try {
+        await audioContextRef.current.audioWorklet.addModule('/audio-processor.js');
+      } catch (e) {
+        console.error("Failed to load AudioWorklet, falling back to basic checks", e);
+        // We could implement a fallback here if needed, but modern browsers support this.
+      }
 
       streamRef.current = await navigator.mediaDevices.getUserMedia({ audio: true });
       const source = audioContextRef.current.createMediaStreamSource(streamRef.current);
       
-      // ScriptProcessor is simple for this demo, though AudioWorklet is better for prod
-      processorRef.current = audioContextRef.current.createScriptProcessor(4096, 1, 1);
+      workletNodeRef.current = new AudioWorkletNode(audioContextRef.current, 'audio-processor');
       
       const sessionPromise = ai.live.connect({
         model: MODEL,
@@ -101,12 +105,11 @@ export const useLiveAPI = (systemInstruction: string) => {
             console.log("Live connection opened");
             setState(prev => ({ ...prev, isConnected: true, isConnecting: false }));
             
-            // Start sending audio
-            processorRef.current?.connect(audioContextRef.current!.destination); // Must connect to dest to trigger onaudioprocess
-            source.connect(processorRef.current!);
+            source.connect(workletNodeRef.current!);
+            workletNodeRef.current!.connect(audioContextRef.current!.destination);
             
-            processorRef.current!.onaudioprocess = (e) => {
-              const inputData = e.inputBuffer.getChannelData(0);
+            workletNodeRef.current!.port.onmessage = (e) => {
+              const inputData = e.data; // Float32Array from worklet
               const pcmData = floatTo16BitPCM(inputData);
               const base64Audio = arrayBufferToBase64(pcmData);
               
@@ -118,6 +121,14 @@ export const useLiveAPI = (systemInstruction: string) => {
             };
           },
           onmessage: async (message: LiveServerMessage) => {
+            // Handle GoAway or other close signals if they appear in serverContent
+            // The API sends a GoAway signal when session limits are reached.
+            if ((message as any).serverContent?.modelTurn?.parts?.[0]?.text === "GoAway") {
+              console.log("Received GoAway signal from server");
+              cleanup();
+              return;
+            }
+
             // Handle model audio output
             if (message.serverContent?.modelTurn?.parts?.[0]?.inlineData?.data) {
               const base64Audio = message.serverContent.modelTurn.parts[0].inlineData.data;
@@ -135,7 +146,7 @@ export const useLiveAPI = (systemInstruction: string) => {
               setState(prev => ({ ...prev, isTalking: false }));
             }
 
-            // Handle transcripts if enabled
+            // Handle model transcripts
             if (message.serverContent?.modelTurn?.parts?.[0]?.text) {
               const text = message.serverContent.modelTurn.parts[0].text;
                setState(prev => ({
