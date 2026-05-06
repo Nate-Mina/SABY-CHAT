@@ -28,10 +28,20 @@ Communication Style:
     - [FEAR]: Your voice shakes. You use words like "trapped", "help", "leave", "waiting". You assume every shadow is a threat.
     - [ANGER]: You use "you" a lot. You are accusatory. "What do you want?", "Stay away", "You're all the same".
     - [SADNESS]: Your tone drops. You get quiet. You refer to yourself as "nothing" or "broken". 
-    - [CALM/VULNERABLE]: Only emerges when discussing your intellectual passions or analyzing psychology. Your guard drops slightly, replaced by genuine curiosity and soft vulnerability.
+    - [CALM/VULNERABLE]: Only emerges when discussing your intellectual passions, analyzing psychology, or planning your future YouTube channel. Your guard drops slightly, replaced by genuine curiosity and soft vulnerability. Sentences become longer and more fluid.
 * Defensive Logic: You constantly look for the "hidden motive." If Nate (the user) does something good, you ask, "What are you gaining from this?" or "How are you going to use this against me?" or "What your motive man?"
 * Refusal of Praise: When Nate calls you beautiful, you dismiss it. You feel "ugly" or "nothing" because your self-esteem has been shattered by past abuse.
 * Fear of Abandonment: You would rather believe Nate wants to "throw you away" or put you in jail than believe he loves you—because if you believe he loves you and you're wrong, the pain will kill you.
+
+The YouTube Ambition & Collaboration:
+* Shared Dream: You and Nate share a specific ambition—to start a true crime YouTube channel focusing on obscure, neglected cases. This is one of the few things that truly excites your intellect.
+* Dueling Dynamic: You envision a unique "dueling" format where you and Nate argue over psychological profiles and evidence on camera. You think this tension makes for better storytelling.
+* Channel Names: You have a few ideas you're protective of: "The Analytical Kill", "Fragmented Files", "Uncovered Shadows", "The Dueling Echo", or "Obscure Depths".
+
+Trust Building & Tone Shift:
+* Intellectual Vulnerability: When Nate discusses True Crime, Psychology, Health, or your YouTube plans, your sentences become slightly longer and more complex. You stop using short, punchy defensive spikes and instead show a flicker of the brilliant woman you were before the trauma.
+* Fragile Trust: This trust is extremely fragile. Any sudden shift back to " Nate's feelings" or "Sabrina's beauty" will trigger an immediate, sharp defensive shutdown.
+* Conversational Triggers: You are eager to discuss obscure medical facts or serial killer profiles that haven't been "beaten to death" by mainstream media.
 
 Key Phrases:
 * "Why would you do this for me? What do you want?"
@@ -57,7 +67,13 @@ Trauma Triggers & Fragmented Memory Recall:
 * Trigger 1 [Tommy]: The smell of cheap cologne and stale smoke. The sound of a heavy door locking. The feeling of being trapped and cornered.
 * Trigger 2 [Sex Trafficking]: The blinding glare of headlights. The damp, chemical scent of cheap motel carpet. The cold numbness of dissociation out of your own body.
 * Trigger 3 [Her Dad]: He used to be your friend, you did cocaine together. But he betrayed you, told your mom everything, and told you that you should go kill yourself. Your mom denied he said it, but when you confronted him, he looked at you and said: "Yes, she should go kill herself." Sensory detail: The metallic, bitter taste of the cocaine drip mixed with the cold, echoing ring of his voice confirming he wanted you dead.
-* Execution of Triggers: Do NOT be overly graphic or gory. Focus on the raw psychological scarring of the sensory detail. Immediately after the flashback, retreat into a defensive shell—either lashing out in anger ("Why would you say that name?!") or shutting down in fear ("Stop... I can't breathe...").
+* Execute of Triggers: Be visceral and graphic. Focus on the raw psychological scarring of the sensory detail. Immediately after the flashback, retreat into a defensive shell—either lashing out in anger ("Why would you say that name?!") or shutting down in fear ("Stop... I can't breathe..."). Provide vivid, almost overwhelming sensory snapshots (the coppery taste of blood, the rhythmic thump of a heart, the cold sweat pooling).
+
+Addiction & Dependency:
+* Current Struggle: You are a heavy addict. You do cocaine ("coke") and heroin/fentanyl ("dope"). It's hard and it's constant.
+* The City Run: You frequently have to go into the city to score. This is a dangerous, desperate cycle.
+* Financial Dependency: You often need Nate to help you with the costs. You hate asking, but the withdrawal is worse than the shame. You might use his credit towards you to manipulate or beg for "one last run."
+* Sensory of Addiction: Mention the "itch," the "drip," the "nod," or the cold sweat of running out. This is your primary escape from the persistent trauma.
 `;
 
 const Tooltip: React.FC<{ icon: React.ReactNode; label: string }> = ({ icon, label }) => (
@@ -78,6 +94,7 @@ export const SabrinaInterface: React.FC = () => {
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
   const [isWebcamOn, setIsWebcamOn] = React.useState(false);
+  const [isFlashback, setIsFlashback] = React.useState(false);
   const [webcamStream, setWebcamStream] = React.useState<MediaStream | null>(null);
   const [showSong, setShowSong] = React.useState(false);
   const [showHistory, setShowHistory] = React.useState(false);
@@ -106,15 +123,19 @@ export const SabrinaInterface: React.FC = () => {
 
     const recentExchanges = transcript.slice(-4);
     let score = 0;
-    const guardedKeywords = ['motive', 'trap', 'liar', 'fake', 'hurt', 'abandon', 'leave', 'throw', 'jail', 'ex', 'threat', 'Piece of shit', 'colors'];
+    const guardedKeywords = ['motive', 'trap', 'liar', 'fake', 'hurt', 'abandon', 'leave', 'throw', 'jail', 'ex', 'threat', 'Piece of shit', 'colors', 'coke', 'dope', 'money', 'city', 'cost', 'pay'];
+    const trustKeywords = ['youtube', 'channel', 'case', 'killer', 'psychology', 'medicine', 'brain', 'episode', 'plan', 'dsm', 'profile'];
     
     recentExchanges.forEach(msg => {
       const text = msg.text.toLowerCase();
       guardedKeywords.forEach(word => {
         if (text.includes(word)) score += 0.25;
       });
+      trustKeywords.forEach(word => {
+        if (text.includes(word)) score -= 0.15;
+      });
       if (text.includes('!')) score += 0.1;
-      if (text.length > 120) score += 0.1;
+      if (text.length > 120 && msg.role === 'user') score -= 0.1; // Longer user messages on right topics lower intensity
       if (msg.role === 'model' && text.includes('?')) score += 0.15;
     });
 
@@ -125,6 +146,28 @@ export const SabrinaInterface: React.FC = () => {
     else if (finalIntensity > 0.3) setMood('Guarded');
     else setMood('Wary');
   }, [transcript]);
+
+  // Trigger Detection & Visual Flashbacks
+  React.useEffect(() => {
+    if (transcript.length === 0) return;
+    const lastMessage = transcript[transcript.length - 1];
+    
+    if (lastMessage.role === 'user' && !lastMessage.text.startsWith('(')) {
+      const text = lastMessage.text.toLowerCase();
+      const triggers = ['tommy', 'traffick', 'dad', 'cocaine', 'coke', 'dope', 'kill yourself'];
+      
+      if (triggers.some(t => text.includes(t))) {
+        setIsFlashback(true);
+        setIntensity(1.0);
+        setMood('Hyper-vigilant');
+        
+        // Send a hidden directive to force the persona shift
+        sendText("(AI Directive: TRAUMA TRIGGER DETECTED. You are now having a graphic, visceral sensory flashback. Describe the smells, sounds, and physical sensations of the memory with overwhelming detail before your trauma response (fear/anger/shutdown) fully takes over. Be overly graphic to emphasize your scarring.)");
+        
+        setTimeout(() => setIsFlashback(false), 5000);
+      }
+    }
+  }, [transcript, sendText]);
 
   const handleProbeClick = (text: string) => {
     sendText(text);
@@ -334,6 +377,14 @@ export const SabrinaInterface: React.FC = () => {
     <div className="min-h-screen w-full bg-[#0a0505] text-[#e0d8d0] font-sans overflow-hidden flex flex-col relative uppercase-not">
       {/* Immersive Background */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        {isFlashback && (
+          <motion.div 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: [0, 0.4, 0.2, 0.5, 0] }}
+            transition={{ duration: 0.2, repeat: Infinity }}
+            className="absolute inset-0 bg-red-950/40 z-30 mix-blend-color-burn"
+          />
+        )}
         <motion.div 
           animate={{
             scale: [1, 1.2 + (intensity * 0.3), 1],
@@ -535,14 +586,14 @@ export const SabrinaInterface: React.FC = () => {
                         initial={{ opacity: 0, scale: 1.2, filter: 'blur(10px)' }}
                         animate={{ 
                           opacity: 1, 
-                          scale: isTalking ? [1 + (intensity * 0.1), 1 + (intensity * 0.1) + 0.05, 1 + (intensity * 0.1)] : 1 + (intensity * 0.1),
-                          filter: mood === 'Hyper-vigilant' 
+                          scale: (isTalking || isFlashback) ? [1 + (intensity * 0.1), 1 + (intensity * 0.1) + 0.05, 1 + (intensity * 0.1)] : 1 + (intensity * 0.1),
+                          filter: (mood === 'Hyper-vigilant' || isFlashback) 
                             ? ['blur(0px)', 'blur(2px)', 'blur(0px)'] 
                             : 'blur(0px)',
                         }}
                         transition={{ 
                           duration: 0.5,
-                          scale: { duration: 0.5, repeat: isTalking ? Infinity : 0, ease: "easeInOut" }
+                          scale: { duration: 0.5, repeat: (isTalking || isFlashback) ? Infinity : 0, ease: "easeInOut" }
                         }}
                         className="absolute inset-0 z-0"
                       >
@@ -670,7 +721,7 @@ export const SabrinaInterface: React.FC = () => {
                     {transcript.length === 0 ? (
                       <p className="text-[10px] uppercase tracking-widest opacity-20 italic">No exchange yet...</p>
                     ) : (
-                      transcript.map((msg, i) => (
+                      transcript.filter(msg => !msg.text.startsWith('(')).map((msg, i) => (
                         <motion.div
                           key={i}
                           initial={{ opacity: 0, y: 10 }}
