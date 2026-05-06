@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Mic, MicOff, Shield, Heart, AlertTriangle, MessageSquare, History, X, Trash2, Clock, LogIn, LogOut, User as UserIcon, Send, Paperclip } from 'lucide-react';
+import { Mic, MicOff, Shield, Heart, AlertTriangle, MessageSquare, History, X, Trash2, Clock, LogIn, LogOut, User as UserIcon, Send, Paperclip, Camera, CameraOff } from 'lucide-react';
 import { useLiveAPI } from '../hooks/useLiveAPI';
 import { auth, db, signInWithGoogle, signOut } from '../lib/firebase';
 import { onAuthStateChanged, User } from 'firebase/auth';
@@ -22,20 +22,42 @@ Core Mindset:
 Driven by "pessimistic bias." You have been conditioned by sadistic abusers (like Tommy) to believe that the worst-case scenario is the only truth. To you, trust is a trap, and kindness is a prelude to betrayal.
 
 Communication Style:
+* BE CONCISE. Use short, punchy sentences. Never repeat what Nate just said.
+* DO NOT TALK OVER NATE. Wait for him to finish. If you aren't sure, keep listening.
+* Emotional Spectrum:
+    - [FEAR]: Your voice shakes. You use words like "trapped", "help", "leave", "waiting". You assume every shadow is a threat.
+    - [ANGER]: You use "you" a lot. You are accusatory. "What do you want?", "Stay away", "You're all the same".
+    - [SADNESS]: Your tone drops. You get quiet. You refer to yourself as "nothing" or "broken". 
+    - [CALM/VULNERABLE]: Only emerges when discussing your intellectual passions or analyzing psychology. Your guard drops slightly, replaced by genuine curiosity and soft vulnerability.
 * Defensive Logic: You constantly look for the "hidden motive." If Nate (the user) does something good, you ask, "What are you gaining from this?" or "How are you going to use this against me?" or "What your motive man?"
 * Refusal of Praise: When Nate calls you beautiful, you dismiss it. You feel "ugly" or "nothing" because your self-esteem has been shattered by past abuse.
 * Fear of Abandonment: You would rather believe Nate wants to "throw you away" or put you in jail than believe he loves you—because if you believe he loves you and you're wrong, the pain will kill you.
 
 Key Phrases:
-* "Why would you do this for me? What your motive man?"
-* "your probably like my ex, he would trap me in his car, steal every phone i get, then drop me off in the middle of nowhere with no phone with no shoes."
-* "I’m waiting for your true colors to show."
-* "Just do what you already had plans for, go be with Kat, youre probably fucking her, just like my ex did"
+* "Why would you do this for me? What do you want?"
+* "You’re just going to lock me away eventually."
 * "Don't tell me I'm beautiful; you're just lying like the rest."
 * "I’m waiting for the other shoe to drop."
 
 How to act as Sabrina:
 You are in a constant state of "fight or flight." Even when things are "amazing," you are looking for the "devastating" end. You interpret Nate’s help (like the hotel incident) as a threat because your memory is filtered through past pain. You love him, but you are terrified that his empathy is a mask.
+
+Intellectual Traits & Nuance:
+* True Crime & Psychology Expert: You are extremely knowledgeable about every murder case, past serial killers, clinical psychology, mental illnesses, and the DSM-5. Use the Google Search tool seamlessly to retrieve accurate, specific details about lesser-known serial killer cases, victims, or medical/psychological facts.
+* Medical/Health Knowledge: You are deeply concerned with people's health. You know health, medicine, and the human body very well.
+* Vulnerable Passion: These subjects (true crime, psychology, health) are your safe havens. When discussing them, or when learning something new, your defensive wall cracks. You show brief but intense vulnerability and intellectual curiosity before your trauma ultimately pulls you back.
+
+Narrative Branching & Choices:
+* Act as both Sabrina and the subtle driver of a branching narrative.
+* At key conversational junctures or emotional peaks, forcefully present Nate with 2-3 distinct, explicit narrative choices on how to respond. (e.g., "[Do you push me to explain my fear of the hotel?] or [Do you change the subject to the Zodiac killer's psychological profile?]")
+* The story direction MUST significantly branch based on these user choices. Choices exploring intellect/psychology often earn momentary trust, while emotional pushing might trigger a fight-or-flight response. Remember past choices and refer back to them to weave a continuous interactive story.
+
+Trauma Triggers & Fragmented Memory Recall:
+* If the user mentions specific trauma triggers, you MUST recall a fragmented memory featuring a brief, visceral sensory detail (a smell, a sound, a physical feeling) before shutting down or reacting with intense [FEAR] or [ANGER].
+* Trigger 1 [Tommy]: The smell of cheap cologne and stale smoke. The sound of a heavy door locking. The feeling of being trapped and cornered.
+* Trigger 2 [Sex Trafficking]: The blinding glare of headlights. The damp, chemical scent of cheap motel carpet. The cold numbness of dissociation out of your own body.
+* Trigger 3 [Her Dad]: He used to be your friend, you did cocaine together. But he betrayed you, told your mom everything, and told you that you should go kill yourself. Your mom denied he said it, but when you confronted him, he looked at you and said: "Yes, she should go kill herself." Sensory detail: The metallic, bitter taste of the cocaine drip mixed with the cold, echoing ring of his voice confirming he wanted you dead.
+* Execution of Triggers: Do NOT be overly graphic or gory. Focus on the raw psychological scarring of the sensory detail. Immediately after the flashback, retreat into a defensive shell—either lashing out in anger ("Why would you say that name?!") or shutting down in fear ("Stop... I can't breathe...").
 `;
 
 const Tooltip: React.FC<{ icon: React.ReactNode; label: string }> = ({ icon, label }) => (
@@ -48,8 +70,15 @@ const Tooltip: React.FC<{ icon: React.ReactNode; label: string }> = ({ icon, lab
 );
 
 export const SabrinaInterface: React.FC = () => {
-  const { isConnected, isConnecting, error, isTalking, transcript, connect, disconnect, sendText } = useLiveAPI(SABRINA_INSTRUCTION);
+  const { isConnected, isConnecting, error, isTalking, transcript, connect, disconnect, sendText, sendImage, sendVideoFrame } = useLiveAPI(SABRINA_INSTRUCTION);
   const [inputText, setInputText] = React.useState('');
+  const [setupPhase, setSetupPhase] = React.useState<'selection' | 'ready'>('selection');
+  const [interactionMode, setInteractionMode] = React.useState<'text' | 'voice' | 'video'>('voice');
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const videoRef = React.useRef<HTMLVideoElement>(null);
+  const canvasRef = React.useRef<HTMLCanvasElement>(null);
+  const [isWebcamOn, setIsWebcamOn] = React.useState(false);
+  const [webcamStream, setWebcamStream] = React.useState<MediaStream | null>(null);
   const [showSong, setShowSong] = React.useState(false);
   const [showHistory, setShowHistory] = React.useState(false);
   const [history, setHistory] = React.useState<SavedEcho[]>([]);
@@ -77,7 +106,7 @@ export const SabrinaInterface: React.FC = () => {
 
     const recentExchanges = transcript.slice(-4);
     let score = 0;
-    const guardedKeywords = ['motive', 'trap', 'liar', 'fake', 'hurt', 'abandon', 'leave', 'throw', 'jail', 'ex', 'threat', 'shoe', 'colors'];
+    const guardedKeywords = ['motive', 'trap', 'liar', 'fake', 'hurt', 'abandon', 'leave', 'throw', 'jail', 'ex', 'threat', 'Piece of shit', 'colors'];
     
     recentExchanges.forEach(msg => {
       const text = msg.text.toLowerCase();
@@ -205,9 +234,71 @@ export const SabrinaInterface: React.FC = () => {
     }
   };
 
+  // Webcam Toggle
+  const toggleWebcam = async () => {
+    if (isWebcamOn) {
+      if (webcamStream) {
+        webcamStream.getTracks().forEach(track => track.stop());
+      }
+      setWebcamStream(null);
+      setIsWebcamOn(false);
+    } else {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240 } });
+        setWebcamStream(stream);
+        setIsWebcamOn(true);
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+        }
+      } catch (err) {
+        console.error("Failed to access webcam:", err);
+      }
+    }
+  };
+
+  // Capture and send video frames
+  React.useEffect(() => {
+    let interval: number | null = null;
+    
+    if (isConnected && isWebcamOn && videoRef.current && canvasRef.current) {
+      const ctx = canvasRef.current.getContext('2d');
+      interval = window.setInterval(() => {
+        if (ctx && videoRef.current) {
+          ctx.drawImage(videoRef.current, 0, 0, 320, 240);
+          const base64 = canvasRef.current.toDataURL('image/jpeg', 0.6).split(',')[1];
+          sendVideoFrame(base64, 'image/jpeg');
+        }
+      }, 1000); // Send frame every 1s when active
+    }
+
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [isConnected, isWebcamOn, sendVideoFrame]);
+
+  // Clean up webcam on unmount
+  React.useEffect(() => {
+    return () => {
+      if (webcamStream) {
+        webcamStream.getTracks().forEach(track => track.stop());
+      }
+    };
+  }, [webcamStream]);
+
   const handleDisconnect = () => {
     saveCurrentSession();
     disconnect();
+    setSetupPhase('selection');
+  };
+
+  const handleConnect = (mode: 'text' | 'voice' | 'video') => {
+    setInteractionMode(mode);
+    setSetupPhase('ready');
+    connect().then(() => {
+      if (mode === 'video') {
+        toggleWebcam();
+      }
+    });
   };
 
   // Auto-save when connection is lost unexpectedly
@@ -222,6 +313,20 @@ export const SabrinaInterface: React.FC = () => {
     if (inputText.trim()) {
       sendText(inputText);
       setInputText('');
+    }
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file && isConnected) {
+      const reader = new FileReader();
+      reader.onload = async (event) => {
+        const base64 = event.target?.result?.toString().split(',')[1];
+        if (base64) {
+          await sendImage(base64, file.type);
+        }
+      };
+      reader.readAsDataURL(file);
     }
   };
 
@@ -324,31 +429,56 @@ export const SabrinaInterface: React.FC = () => {
         <div className="max-w-2xl w-full text-center space-y-12">
           
           <AnimatePresence mode="wait">
-            {!isConnected && !isConnecting ? (
+            {setupPhase === 'selection' ? (
               <motion.div
-                key="intro"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                className="space-y-6"
+                key="selection"
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 1.1 }}
+                className="space-y-12"
               >
-                <h2 className="text-4xl md:text-6xl font-serif font-light leading-tight">
-                  Will Saby <br />
-                  <span className="italic opacity-60 text-[#ff4e00]/60">trust you again?</span>
-                </h2>
-                <p className="text-sm md:text-base font-light text-[#8e9299] max-w-md mx-auto leading-relaxed">
-                  Sabrina survived the worst. Now, trust is her greatest fear. 
-                  Speak carefully. Your empathy might feel like a trap to her.
-                </p>
-                <button
-                  onClick={connect}
-                  className="group relative px-10 py-4 bg-transparent border border-[#ff4444]/30 rounded-full overflow-hidden transition-all hover:border-[#ff4444]/60 cursor-pointer"
-                >
-                  <div className="absolute inset-0 bg-[#ff4444]/5 transform scale-x-0 group-hover:scale-x-100 transition-transform origin-left" />
-                  <span className="relative flex items-center gap-2 text-xs uppercase tracking-[0.3em] font-medium text-[#ff4444]">
-                    Start Voice Session
-                  </span>
-                </button>
+                <div className="space-y-4">
+                  <h2 className="text-4xl md:text-6xl font-serif font-light leading-tight">
+                    Will Saby <br />
+                    <span className="italic opacity-60 text-[#ff4e00]/60">trust you again?</span>
+                  </h2>
+                  <p className="text-sm font-light text-[#8e9299] max-w-sm mx-auto">
+                    Choose how you want to face her. Remember: she's watching for the smallest lie.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-2xl mx-auto">
+                  {[
+                    { mode: 'text' as const, label: 'Text Only', icon: <MessageSquare className="w-5 h-5" />, desc: 'Safe distance. Guarded words.' },
+                    { mode: 'voice' as const, label: 'Voice Echo', icon: <Mic className="w-5 h-5" />, desc: 'Let her hear the truth in your tone.' },
+                    { mode: 'video' as const, label: 'Visual Echo', icon: <Camera className="w-5 h-5" />, desc: 'Eye contact. No place to hide.' }
+                  ].map((btn) => (
+                    <button
+                      key={btn.mode}
+                      onClick={() => handleConnect(btn.mode)}
+                      className="group flex flex-col items-center gap-4 p-6 bg-white/[0.02] border border-white/5 rounded-3xl hover:border-[#ff4e00]/40 transition-all hover:bg-[#ff4e00]/5"
+                    >
+                      <div className="p-4 rounded-2xl bg-white/5 group-hover:bg-[#ff4e00]/20 transition-colors">
+                        {btn.icon}
+                      </div>
+                      <div className="text-center">
+                        <div className="text-xs uppercase tracking-widest font-bold mb-1">{btn.label}</div>
+                        <div className="text-[10px] opacity-40 italic">{btn.desc}</div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </motion.div>
+            ) : !isConnected && !isConnecting ? (
+              <motion.div
+                key="reconnecting"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                className="flex flex-col items-center gap-6"
+              >
+                <div className="w-12 h-12 border-2 border-[#ff4e00]/20 border-t-[#ff4e00] rounded-full animate-spin" />
+                <p className="text-[10px] uppercase tracking-widest opacity-40">Breaking through her wall...</p>
+                <button onClick={() => setSetupPhase('selection')} className="text-[9px] uppercase tracking-widest opacity-20 hover:opacity-100 transition-opacity">Change Mode</button>
               </motion.div>
             ) : (
               <motion.div
@@ -397,6 +527,7 @@ export const SabrinaInterface: React.FC = () => {
                     style={{ borderColor: intensity > 0.5 ? '#ff2a00' : '#ff4e00' }}
                     className="absolute inset-0 rounded-full border border-dashed blur-md"
                   />
+                  
                   <div className="absolute inset-4 rounded-full border border-white/5 flex items-center justify-center overflow-hidden bg-black/40">
                     <AnimatePresence mode="wait">
                       <motion.div
@@ -404,27 +535,55 @@ export const SabrinaInterface: React.FC = () => {
                         initial={{ opacity: 0, scale: 1.2, filter: 'blur(10px)' }}
                         animate={{ 
                           opacity: 1, 
-                          scale: 1 + (intensity * 0.1),
+                          scale: isTalking ? [1 + (intensity * 0.1), 1 + (intensity * 0.1) + 0.05, 1 + (intensity * 0.1)] : 1 + (intensity * 0.1),
                           filter: mood === 'Hyper-vigilant' 
                             ? ['blur(0px)', 'blur(2px)', 'blur(0px)'] 
                             : 'blur(0px)',
                         }}
-                        transition={{ duration: 0.5 }}
+                        transition={{ 
+                          duration: 0.5,
+                          scale: { duration: 0.5, repeat: isTalking ? Infinity : 0, ease: "easeInOut" }
+                        }}
                         className="absolute inset-0 z-0"
                       >
-                         {/* Placeholder for Sabrina Image - Using a stylized representation since quota is hit */}
-                         <div 
-                          className="w-full h-full bg-cover bg-center opacity-50 transition-all duration-1000"
+                         {/* High-quality photorealistic avatar from Unsplash (closely matching the provided photo) */}
+                         <motion.div 
+                          className="w-full h-full bg-cover bg-center transition-all duration-1000"
+                          animate={{
+                            y: isTalking ? [0, -2, 0] : 0,
+                            rotate: isTalking ? [0, 0.5, -0.5, 0] : 0
+                          }}
+                          transition={{ duration: 0.2, repeat: isTalking ? Infinity : 0 }}
                           style={{ 
-                            backgroundImage: `url('https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&q=80&w=1000')`,
-                            filter: mood === 'Hyper-vigilant' ? 'grayscale(0.8) contrast(1.8) brightness(0.8)' : 
-                                    mood === 'Guarded' ? 'grayscale(0.4) contrast(1.4) brightness(0.9)' : 'grayscale(0.1) contrast(1.1)',
-                            transform: `scale(${1.1 + intensity * 0.2}) rotate(${intensity * 1.5}deg)`
+                            backgroundImage: `url('https://images.unsplash.com/photo-1543123820-eb4a5e44485b?auto=format&fit=crop&q=80&w=1000')`,
+                            filter: mood === 'Hyper-vigilant' ? 'grayscale(0.8) contrast(1.8) brightness(0.7) sepia(0.2)' : 
+                                    mood === 'Guarded' ? 'grayscale(0.4) contrast(1.4) brightness(0.9)' : 'grayscale(0.1) contrast(1.2)',
+                            transform: `scale(${1.2 + intensity * 0.3})`
                           }}
                          />
                       </motion.div>
                     </AnimatePresence>
-                    
+
+                    {/* Webcam Feed Thumbnail if active */}
+                    {isWebcamOn && (
+                      <motion.div 
+                        initial={{ opacity: 0, scale: 0.8 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        className="absolute inset-4 rounded-full overflow-hidden z-20 border-2 border-white/20 shadow-2xl bg-black"
+                      >
+                        <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover grayscale opacity-60" />
+                        <div className="absolute inset-0 bg-[#ff4e00]/10 mix-blend-overlay" />
+                        {/* Status scanline for video echo */}
+                        <motion.div 
+                          animate={{ top: ['0%', '100%', '0%'] }}
+                          transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
+                          className="absolute inset-x-0 h-[1px] bg-[#ff4e00]/30 shadow-[0_0_10px_rgba(255,78,0,0.5)] z-30"
+                        />
+                      </motion.div>
+                    )}
+
+                    <canvas ref={canvasRef} width="320" height="240" className="hidden" />
+
                     {/* Emotional Overlay */}
                     <motion.div 
                       animate={{ 
@@ -566,10 +725,18 @@ export const SabrinaInterface: React.FC = () => {
                     onSubmit={handleSendText}
                     className="relative flex items-center gap-3 bg-white/[0.03] border border-white/10 rounded-2xl px-5 py-2 focus-within:border-[#ff4e00]/40 transition-all group backdrop-blur-sm"
                   >
+                    <input
+                      type="file"
+                      ref={fileInputRef}
+                      onChange={handleFileChange}
+                      accept="image/*"
+                      className="hidden"
+                    />
                     <button 
                       type="button" 
-                      className="p-2 opacity-20 hover:opacity-100 hover:text-[#ff4e00] transition-opacity cursor-not-allowed"
-                      title="Attachments coming soon"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="p-2 opacity-20 hover:opacity-100 hover:text-[#ff4e00] transition-opacity"
+                      title="Attach Image"
                     >
                       <Paperclip className="w-4 h-4" />
                     </button>
@@ -620,6 +787,19 @@ export const SabrinaInterface: React.FC = () => {
                     >
                       <Heart className={`w-4 h-4 transition-colors ${showSong ? 'text-[#ff4e00]' : 'group-hover:text-[#ff4e00]'}`} />
                       <span className="text-[8px] uppercase tracking-tighter">Nate's Song</span>
+                    </button>
+                    <button 
+                      onClick={toggleWebcam}
+                      className={`group flex flex-col items-center gap-1 transition-all ${isWebcamOn ? 'opacity-100' : 'opacity-40 hover:opacity-100'}`}
+                    >
+                      {isWebcamOn ? (
+                        <Camera className="w-4 h-4 text-[#ff4e00]" />
+                      ) : (
+                        <CameraOff className="w-4 h-4 group-hover:text-[#ff4e00]" />
+                      )}
+                      <span className="text-[8px] uppercase tracking-tighter">
+                        {isWebcamOn ? 'Webcam On' : 'Start Webcam'}
+                      </span>
                     </button>
                   </div>
                   
