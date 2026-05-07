@@ -73,7 +73,7 @@ export const useLiveAPI = (systemInstruction: string) => {
     };
   }, []);
 
-  const connect = useCallback(async () => {
+  const connect = useCallback(async (requestVideo: boolean = false) => {
     if (state.isConnected || state.isConnecting) return;
 
     setState(prev => ({ ...prev, isConnecting: true, error: null }));
@@ -90,10 +90,13 @@ export const useLiveAPI = (systemInstruction: string) => {
         await audioContextRef.current.audioWorklet.addModule('/audio-processor.js');
       } catch (e) {
         console.error("Failed to load AudioWorklet, falling back to basic checks", e);
-        // We could implement a fallback here if needed, but modern browsers support this.
       }
 
-      streamRef.current = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // Consolidate permissions request
+      streamRef.current = await navigator.mediaDevices.getUserMedia({ 
+        audio: true,
+        video: requestVideo ? { width: 320, height: 240 } : false
+      });
       
       if (!audioContextRef.current) return;
       
