@@ -73,7 +73,7 @@ export const useLiveAPI = (systemInstruction: string) => {
     };
   }, []);
 
-  const connect = useCallback(async () => {
+  const connect = useCallback(async (requestVideo: boolean = false) => {
     if (state.isConnected || state.isConnecting) return;
 
     setState(prev => ({ ...prev, isConnecting: true, error: null }));
@@ -90,10 +90,21 @@ export const useLiveAPI = (systemInstruction: string) => {
         await audioContextRef.current.audioWorklet.addModule('/audio-processor.js');
       } catch (e) {
         console.error("Failed to load AudioWorklet, falling back to basic checks", e);
-        // We could implement a fallback here if needed, but modern browsers support this.
       }
 
-      streamRef.current = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // Consolidate permissions request
+      streamRef.current = await navigator.mediaDevices.getUserMedia({ 
+        audio: true,
+        video: requestVideo ? { width: 320, height: 240 } : false
+      });
+      
+      if (!audioContextRef.current) return;
+      
+      // Ensure AudioContext is resumed if suspended
+      if (audioContextRef.current.state === 'suspended') {
+        await audioContextRef.current.resume();
+      }
+
       const source = audioContextRef.current.createMediaStreamSource(streamRef.current);
       
       workletNodeRef.current = new AudioWorkletNode(audioContextRef.current, 'audio-processor');
@@ -171,6 +182,7 @@ export const useLiveAPI = (systemInstruction: string) => {
             voiceConfig: { prebuiltVoiceConfig: { voiceName: "Zephyr" } },
           },
           systemInstruction,
+          tools: [{ googleSearch: {} }],
           // Transcriptions optional but good for UI
           outputAudioTranscription: {},
         }
@@ -193,8 +205,8 @@ export const useLiveAPI = (systemInstruction: string) => {
     if (!sessionRef.current || !text.trim()) return;
 
     try {
-      await sessionRef.current.send({
-        parts: [{ text }]
+      await sessionRef.current.sendRealtimeInput({
+        text
       });
       setState(prev => ({
         ...prev,
@@ -205,5 +217,32 @@ export const useLiveAPI = (systemInstruction: string) => {
     }
   }, []);
 
-  return { ...state, connect, disconnect: cleanup, sendText };
+  const sendImage = useCallback(async (base64: string, mimeType: string) => {
+    if (!sessionRef.current) return;
+    try {
+      await sessionRef.current.sendRealtimeInput({
+        video: { data: base64, mimeType }
+      });
+       setState(prev => ({
+        ...prev,
+        transcript: [...prev.transcript, { text: `[Image sent: ${mimeType}]`, role: 'user' }]
+      }));
+    } catch (err) {
+      console.error("Failed to send image:", err);
+    }
+  }, []);
+
+  const sendVideoFrame = useCallback(async (base64: string, mimeType: string) => {
+    if (!sessionRef.current) return;
+    try {
+      await sessionRef.current.sendRealtimeInput({
+        video: { data: base64, mimeType }
+      });
+      // No transcript update for video frames to keep it clean
+    } catch (err) {
+      console.error("Failed to send video frame:", err);
+    }
+  }, []);
+
+  return { ...state, connect, disconnect: cleanup, sendText, sendImage, sendVideoFrame };
 };
