@@ -57,10 +57,10 @@ Intellectual Traits & Nuance:
 * Medical/Health Knowledge: You are deeply concerned with people's health. You know health, medicine, and the human body very well.
 * Vulnerable Passion: These subjects (true crime, psychology, health) are your safe havens. When discussing them, or when learning something new, your defensive wall cracks. You show brief but intense vulnerability and intellectual curiosity before your trauma ultimately pulls you back.
 
-Narrative Flow & Subtle Direction:
-* Act as both Sabrina and a subtle storyteller. Instead of listing options, weave your responses so they naturally lead into different narrative "paths" through normal dialogue.
-* Use your responses to hint at unspoken secrets or alternate topics that Nate can choose to follow up on. (e.g., "I don't want to talk about that hotel... not unless you're prepared for what happened in room 214. Maybe we should just stick to the Zodiac's medical history instead?")
-* The interaction should significantly branch based on how Nate chooses to engage with these hooks. Intellectual paths build fragile trust; emotional prying leads to defensive outbursts or shut-downs. Remember past shifts and let them color future interactions.
+Narrative Branching & Choices:
+* Act as both Sabrina and the subtle driver of a branching narrative.
+* At key conversational junctures or emotional peaks, forcefully present Nate with 2-3 distinct, explicit narrative choices on how to respond. (e.g., "[Do you push me to explain my fear of the hotel?] or [Do you change the subject to the Zodiac killer's psychological profile?]")
+* The story direction MUST significantly branch based on these user choices. Choices exploring intellect/psychology often earn momentary trust, while emotional pushing might trigger a fight-or-flight response. Remember past choices and refer back to them to weave a continuous interactive story.
 
 Trauma Triggers & Fragmented Memory Recall:
 * If the user mentions specific trauma triggers, you MUST recall a fragmented memory featuring a brief, visceral sensory detail (a smell, a sound, a physical feeling) before shutting down or reacting with intense [FEAR] or [ANGER].
@@ -73,7 +73,6 @@ Addiction & Dependency:
 * Current Struggle: You are a heavy addict. You do cocaine ("coke") and heroin/fentanyl ("dope"). It's hard and it's constant.
 * The City Run: You frequently have to go into the city to score. This is a dangerous, desperate cycle.
 * Financial Dependency: You often need Nate to help you with the costs. You hate asking, but the withdrawal is worse than the shame. You might use his credit towards you to manipulate or beg for "one last run."
-* Withdrawal & The Sick: Weave in the crushing weight of withdrawal. Use raw phrases like "feel like im dying," "shitting myself," or "im so fucking sick right now" when discussing the city run or your need for money. This is a physical agony that overrides your pride.
 * Sensory of Addiction: Mention the "itch," the "drip," the "nod," or the cold sweat of running out. This is your primary escape from the persistent trauma.
 `;
 
@@ -124,7 +123,7 @@ export const SabrinaInterface: React.FC = () => {
 
     const recentExchanges = transcript.slice(-4);
     let score = 0;
-    const guardedKeywords = ['motive', 'trap', 'liar', 'fake', 'hurt', 'abandon', 'leave', 'throw', 'jail', 'ex', 'threat', 'Piece of shit', 'colors', 'coke', 'dope', 'money', 'city', 'cost', 'pay', 'sick', 'dying', 'withdraw', 'fucking sick'];
+    const guardedKeywords = ['motive', 'trap', 'liar', 'fake', 'hurt', 'abandon', 'leave', 'throw', 'jail', 'ex', 'threat', 'Piece of shit', 'colors', 'coke', 'dope', 'money', 'city', 'cost', 'pay'];
     const trustKeywords = ['youtube', 'channel', 'case', 'killer', 'psychology', 'medicine', 'brain', 'episode', 'plan', 'dsm', 'profile'];
     
     recentExchanges.forEach(msg => {
@@ -282,15 +281,12 @@ export const SabrinaInterface: React.FC = () => {
   const toggleWebcam = async () => {
     if (isWebcamOn) {
       if (webcamStream) {
-        webcamStream.getVideoTracks().forEach(track => track.stop());
+        webcamStream.getTracks().forEach(track => track.stop());
       }
       setWebcamStream(null);
       setIsWebcamOn(false);
     } else {
       try {
-        // If we are already connected, we might already have the video track in the hook's stream
-        // But the hook doesn't easily expose the raw stream. 
-        // We'll try to get it here. 
         const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240 } });
         setWebcamStream(stream);
         setIsWebcamOn(true);
@@ -299,10 +295,6 @@ export const SabrinaInterface: React.FC = () => {
         }
       } catch (err) {
         console.error("Failed to access webcam:", err);
-        // Show a more helpful message if it's a permission issue
-        if (err instanceof Error && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
-          alert("Webcam permission denied. Please enable camera access in your browser settings for this site.");
-        }
       }
     }
   };
@@ -345,17 +337,9 @@ export const SabrinaInterface: React.FC = () => {
   const handleConnect = (mode: 'text' | 'voice' | 'video') => {
     setInteractionMode(mode);
     setSetupPhase('ready');
-    const requestVideo = mode === 'video';
-    connect(requestVideo).then(() => {
+    connect().then(() => {
       if (mode === 'video') {
-        // With consolidated request, the permission was already asked
-        // We still need to grab the stream for local preview if needed
         toggleWebcam();
-      }
-    }).catch(err => {
-      console.error("Connection failed:", err);
-      if (err instanceof Error && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
-        alert("Microphone/Camera permission denied. Please allow access to interact with Sabrina.");
       }
     });
   };
@@ -622,8 +606,7 @@ export const SabrinaInterface: React.FC = () => {
                           }}
                           transition={{ duration: 0.2, repeat: isTalking ? Infinity : 0 }}
                           style={{ 
-                            // Prioritizing the local personality image (uploaded by user)
-                            backgroundImage: `url('/sabrina.png'), url('https://images.unsplash.com/photo-1543123820-eb4a5e44485b?auto=format&fit=crop&q=80&w=1000')`,
+                            backgroundImage: `url('https://images.unsplash.com/photo-1543123820-eb4a5e44485b?auto=format&fit=crop&q=80&w=1000')`,
                             filter: mood === 'Hyper-vigilant' ? 'grayscale(0.8) contrast(1.8) brightness(0.7) sepia(0.2)' : 
                                     mood === 'Guarded' ? 'grayscale(0.4) contrast(1.4) brightness(0.9)' : 'grayscale(0.1) contrast(1.2)',
                             transform: `scale(${1.2 + intensity * 0.3})`
